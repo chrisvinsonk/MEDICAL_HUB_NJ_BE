@@ -1,0 +1,50 @@
+const express = require('express');
+const bodyParser = require('body-parser');
+const path = require('path');
+require('dotenv').config();
+
+const app = express();
+
+app.use(bodyParser.json({ limit: '10mb' }));
+app.use(bodyParser.urlencoded({ extended: true }));
+
+app.use((req, res, next) => {
+  req.id = req.headers['x-request-id'] || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  res.setHeader('x-request-id', req.id);
+  next();
+});
+
+app.use((req, res, next) => {
+  const allowedOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
+  const origin = req.headers.origin;
+  if (!origin || origin === allowedOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', origin || allowedOrigin);
+  }
+  res.setHeader('Access-Control-Allow-Methods', process.env.CORS_METHODS || 'GET,POST,PUT,DELETE,PATCH,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', process.env.CORS_HEADERS || 'Content-Type,Authorization,x-user-id,x-family-id,x-request-id');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), service: 'medical-hub-backend' });
+});
+
+app.get('/openapi.json', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'contracts', 'openapi.json'));
+});
+
+app.use('/v1/patients', require('./routes/patientRoutes'));
+app.use('/v1/families', require('./routes/familyRoutes'));
+app.use('/v1/encounters', require('./routes/encounterRoutes'));
+
+app.use((req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Not found' } }));
+
+app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  console.error('Error:', err && err.message ? err.message : err);
+  const status = err.status || 500;
+  res.status(status).json({ error: { code: err.code || 'internal_error', message: status === 500 ? 'Internal server error' : err.message } });
+});
+
+module.exports = app;

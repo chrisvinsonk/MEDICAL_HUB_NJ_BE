@@ -1,0 +1,30 @@
+{
+  "name": "medical_hub_nj_be",
+  "version": "1.0.0",
+  "description": "",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node src/index.js",
+    "build": "node scripts/check-syntax.js",
+    "lint": "node scripts/check-syntax.js",
+    "test:integration": "node --test tests/integration/*.test.js",
+    "test": "npm run build && npm run test:integration",
+    "migrate": "node scripts/run-migrations.js",
+    "contract:validate": "node scripts/validate-contract.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.6",
+    "bcryptjs": "^3.0.3",
+    "body-parser": "^2.4.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1"
+  }
+}
