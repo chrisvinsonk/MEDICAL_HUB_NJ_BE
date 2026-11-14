@@ -53,6 +53,8 @@ app.use('/v1/taxonomy', require('./routes/taxonomyRoutes'));
 app.use('/v1/providers', require('./routes/providerRoutes'));
 app.use('/v1/cases', require('./routes/caseRoutes'));
 app.use('/v1/clinical-records', require('./routes/clinicalRecordRoutes'));
+app.use('/v1/patients', require('./routes/timelineRoutes'));
+app.use('/v1/search', require('./routes/searchRoutes'));
 
 app.use((req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Not found' } }));
 

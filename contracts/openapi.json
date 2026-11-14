@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Medical Hub Clinical API",
-    "version": "0.5.0-m4-progress",
-    "description": "M2/M3 baseline + M4 encounters and structured clinical records (in-repo progress contract; subject to FHR-007 workflow)."
+    "version": "0.6.0-m6-progress",
+    "description": "M2/M3/M4 baseline + M5-aligned progress + M6 timeline and search (in-repo progress contract)."
   },
   "servers": [
     {
@@ -2381,6 +2381,107 @@
           },
           "403": {
             "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/v1/patients/{patientId}/timeline": {
+      "get": {
+        "summary": "Get unified patient timeline (clinical + optional document events)",
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "familyId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "case_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Timeline events with pagination/meta"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "summary": "Search patients, cases, providers, clinical records/notes, and document metadata (baseline)",
+        "parameters": [
+          {
+            "name": "familyId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search results"
+          },
+          "400": {
+            "description": "Validation error"
           }
         }
       }
