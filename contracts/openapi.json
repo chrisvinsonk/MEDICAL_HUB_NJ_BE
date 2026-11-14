@@ -2,31 +2,513 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Medical Hub Clinical API (M2 scaffold)",
-    "version": "0.2.0-m2-scaffold",
+    "version": "0.3.0-m2",
     "description": "Scaffold contract for M2 progress. Not a complete/approved contract; subject to FHR-007/API contract workflow."
   },
-  "servers": [{ "url": "http://localhost:3333" }],
+  "servers": [
+    {
+      "url": "http://localhost:3333"
+    }
+  ],
   "paths": {
-    "/health": { "get": { "summary": "Health check", "responses": { "200": { "description": "OK" } } } },
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/v1/families": {
-      "get": { "summary": "List families", "responses": { "200": { "description": "Families list" } } },
-      "post": { "summary": "Create family", "responses": { "201": { "description": "Created" } } }
+      "get": {
+        "summary": "List families",
+        "responses": {
+          "200": {
+            "description": "Families list"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create family",
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        }
+      }
     },
     "/v1/families/{id}": {
-      "get": { "summary": "Get family", "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}], "responses": { "200": { "description": "Family" }, "404": { "description": "Not found" } } },
-      "patch": { "summary": "Update family", "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}], "responses": { "200": { "description": "Updated" } } }
+      "get": {
+        "summary": "Get family",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Family"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update family",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        }
+      }
     },
     "/v1/patients": {
-      "get": { "summary": "List patients (family-scoped)", "parameters": [{"name":"familyId","in":"query","required":true,"schema":{"type":"string","format":"uuid"}}], "responses": { "200": { "description": "Patients list" }, "400": { "description": "Validation error" } } },
-      "post": { "summary": "Create patient", "responses": { "201": { "description": "Created" }, "400": { "description": "Validation error" } } }
+      "get": {
+        "summary": "List patients (family-scoped)",
+        "parameters": [
+          {
+            "name": "familyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Patients list"
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create patient",
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
     },
     "/v1/patients/{id}": {
-      "get": { "summary": "Get patient", "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"familyId","in":"query","required":true,"schema":{"type":"string","format":"uuid"}}], "responses": { "200": { "description": "Patient" }, "404": { "description": "Not found" } } },
-      "put": { "summary": "Update patient", "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}], "responses": { "200": { "description": "Updated" } } },
-      "delete": { "summary": "Soft delete patient", "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}], "responses": { "200": { "description": "Deleted" } } }
+      "get": {
+        "summary": "Get patient",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "familyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Patient"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update patient",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Soft delete patient",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted"
+          }
+        }
+      }
     },
-    "/v1/encounters/patient/{patientId}": { "get": { "summary": "List encounters (scaffold)", "responses": { "501": { "description": "Not implemented" } } } },
-    "/v1/encounters/{id}": { "get": { "summary": "Get encounter (scaffold)", "responses": { "501": { "description": "Not implemented" } } } },
-    "/v1/encounters": { "post": { "summary": "Create encounter (scaffold)", "responses": { "501": { "description": "Not implemented" } } } }
+    "/v1/encounters/patient/{patientId}": {
+      "get": {
+        "summary": "List encounters (scaffold)",
+        "responses": {
+          "501": {
+            "description": "Not implemented"
+          }
+        }
+      }
+    },
+    "/v1/encounters/{id}": {
+      "get": {
+        "summary": "Get encounter (scaffold)",
+        "responses": {
+          "501": {
+            "description": "Not implemented"
+          }
+        }
+      }
+    },
+    "/v1/encounters": {
+      "post": {
+        "summary": "Create encounter (scaffold)",
+        "responses": {
+          "501": {
+            "description": "Not implemented"
+          }
+        }
+      }
+    },
+    "/v1/families/{id}/memberships": {
+      "get": {
+        "summary": "List family memberships",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Memberships"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add/invite membership (admin)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/v1/families/{id}/memberships/{membershipId}": {
+      "patch": {
+        "summary": "Update membership role/status (admin)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/v1/families/{id}/patients/{patientId}/access-grants": {
+      "get": {
+        "summary": "List patient access grants",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Grants"
+          }
+        }
+      },
+      "post": {
+        "summary": "Upsert patient access grant (admin)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Saved"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/v1/families/{id}/patients/{patientId}/access-grants/{grantId}/revoke": {
+      "post": {
+        "summary": "Revoke patient access grant (admin)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoked"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/v1/patients/{id}/allergies": {
+      "get": {
+        "summary": "List patient allergies",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "familyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Allergies"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create allergy/background record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/v1/patients/{id}/conditions": {
+      "get": {
+        "summary": "List patient conditions/background",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "familyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conditions"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create condition/background record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    }
   }
 }
