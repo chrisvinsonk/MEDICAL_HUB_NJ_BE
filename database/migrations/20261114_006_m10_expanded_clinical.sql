@@ -1,39 +1,5 @@
--- FHR-082..FHR-086 support: appointments, medication schedules/reminders/adherence, insurance/claims
+-- FHR-083..FHR-086 support: medication schedules/reminders/adherence, insurance/claims (appointments removed from scope)
 BEGIN;
-
--- FHR-082: appointments with timezone, status/cancellation semantics, optional reminders metadata (opt-in)
-CREATE TABLE IF NOT EXISTS appointments (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  family_id UUID NOT NULL REFERENCES families(id) ON DELETE RESTRICT,
-  patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-  case_id UUID NULL REFERENCES medical_cases(id) ON DELETE SET NULL,
-  provider_id UUID NULL REFERENCES providers(id) ON DELETE SET NULL,
-  facility_id UUID NULL REFERENCES facilities(id) ON DELETE SET NULL,
-  title TEXT NOT NULL,
-  appointment_type TEXT NULL,
-  status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled','confirmed','completed','cancelled','no_show','rescheduled','entered_in_error')),
-  start_at TIMESTAMPTZ NOT NULL,
-  end_at TIMESTAMPTZ NULL,
-  timezone TEXT NOT NULL DEFAULT 'UTC',
-  reason TEXT NULL,
-  notes TEXT NULL,
-  cancellation_reason TEXT NULL,
-  cancelled_at TIMESTAMPTZ NULL,
-  reminders_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
-  reminder_preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
-  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-  created_by UUID NULL REFERENCES users(id) ON DELETE SET NULL,
-  updated_by UUID NULL REFERENCES users(id) ON DELETE SET NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  deleted_at TIMESTAMPTZ NULL,
-  CONSTRAINT appointments_time_check CHECK (end_at IS NULL OR end_at >= start_at)
-);
-CREATE INDEX IF NOT EXISTS idx_appointments_patient_start ON appointments(patient_id, start_at DESC) WHERE deleted_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_appointments_family ON appointments(family_id) WHERE deleted_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_appointments_case ON appointments(case_id) WHERE deleted_at IS NULL;
-DROP TRIGGER IF EXISTS trg_appointments_updated_at ON appointments;
-CREATE TRIGGER trg_appointments_updated_at BEFORE UPDATE ON appointments FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- FHR-083: medication schedules and reminders/adherence notes (user-entered schedule; does not infer active medication from old prescriptions)
 CREATE TABLE IF NOT EXISTS medication_schedules (

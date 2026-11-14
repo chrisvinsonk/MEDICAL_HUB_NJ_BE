@@ -3,7 +3,7 @@
   "info": {
     "title": "Medical Hub Clinical API",
     "version": "0.7.0-m10-progress",
-    "description": "M2/M3/M4 baseline + M5-aligned progress + M6 timeline and search (in-repo progress contract). M10 adds appointments, medication schedules/adherence, lab trends, insurance/claims, and FHIR evaluation export (no full compliance claim)."
+    "description": "M2/M3/M4 baseline + M5-aligned progress + M6 timeline and search (in-repo progress contract). M10 (revised) adds medication schedules/adherence, lab trends, insurance/claims, and FHIR evaluation export (no full compliance claim). Appointments are out of scope and removed."
   },
   "servers": [
     {
@@ -326,11 +326,11 @@
           "200": {
             "description": "Patient"
           },
-          "404": {
-            "description": "Not found"
-          },
           "403": {
             "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       },
@@ -522,11 +522,11 @@
           "200": {
             "description": "Encounter"
           },
-          "404": {
-            "description": "Not found"
-          },
           "403": {
             "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       },
@@ -918,11 +918,11 @@
           "200": {
             "description": "Case"
           },
-          "404": {
-            "description": "Not found"
-          },
           "403": {
             "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       },
@@ -1211,11 +1211,11 @@
           "200": {
             "description": "Record"
           },
-          "404": {
-            "description": "Not found"
-          },
           "403": {
             "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       },
@@ -1385,11 +1385,11 @@
           "200": {
             "description": "Record"
           },
-          "404": {
-            "description": "Not found"
-          },
           "403": {
             "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       },
@@ -1559,11 +1559,11 @@
           "200": {
             "description": "Record"
           },
-          "404": {
-            "description": "Not found"
-          },
           "403": {
             "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       },
@@ -1733,11 +1733,11 @@
           "200": {
             "description": "Record"
           },
-          "404": {
-            "description": "Not found"
-          },
           "403": {
             "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       },
@@ -1907,11 +1907,11 @@
           "200": {
             "description": "Record"
           },
-          "404": {
-            "description": "Not found"
-          },
           "403": {
             "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       },
@@ -2081,11 +2081,11 @@
           "200": {
             "description": "Record"
           },
-          "404": {
-            "description": "Not found"
-          },
           "403": {
             "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       },
@@ -2255,11 +2255,11 @@
           "200": {
             "description": "Record"
           },
-          "404": {
-            "description": "Not found"
-          },
           "403": {
             "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
           }
         }
       },
@@ -2482,342 +2482,6 @@
           },
           "400": {
             "description": "Validation error"
-          }
-        }
-      }
-    },
-    "/v1/appointments/patient/{patientId}": {
-      "get": {
-        "summary": "List appointments for patient",
-        "parameters": [
-          {
-            "name": "patientId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "familyId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "case_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Appointment"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Appointment"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/appointments": {
-      "post": {
-        "summary": "Create appointment",
-        "parameters": [
-          {
-            "name": "familyId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "patient_id",
-                  "title",
-                  "start_at"
-                ],
-                "properties": {
-                  "patient_id": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "start_at": {
-                    "type": "string"
-                  },
-                  "timezone": {
-                    "type": "string"
-                  },
-                  "reminders_opt_in": {
-                    "type": "boolean"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Appointment"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Appointment"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/appointments/{id}": {
-      "get": {
-        "summary": "Get appointment",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "familyId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Appointment"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Appointment"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "summary": "Update appointment",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "familyId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Appointment"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Appointment"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/appointments/{id}/cancel": {
-      "post": {
-        "summary": "Cancel appointment",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "familyId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "cancellation_reason": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Appointment"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Appointment"
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -3786,68 +3450,6 @@
   },
   "components": {
     "schemas": {
-      "Appointment": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "family_id": {
-            "type": "string"
-          },
-          "patient_id": {
-            "type": "string"
-          },
-          "case_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "appointment_type": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "status": {
-            "type": "string"
-          },
-          "start_at": {
-            "type": "string"
-          },
-          "end_at": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "timezone": {
-            "type": "string"
-          },
-          "reason": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "notes": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "reminders_opt_in": {
-            "type": "boolean"
-          },
-          "reminder_preferences": {
-            "type": "object"
-          }
-        }
-      },
       "MedicationSchedule": {
         "type": "object",
         "properties": {

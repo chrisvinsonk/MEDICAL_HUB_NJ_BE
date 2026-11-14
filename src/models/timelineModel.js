@@ -10,7 +10,6 @@ function eventDateExprs() {
     observation: "to_char(COALESCE(observed_date, recorded_at::date, created_at::date), 'YYYY-MM-DD')",
     procedure: "to_char(COALESCE(procedure_date, recorded_at::date, created_at::date), 'YYYY-MM-DD')",
     immunisation: "to_char(COALESCE(dose_date, recorded_at::date, created_at::date), 'YYYY-MM-DD')",
-    appointment: "to_char(COALESCE(start_at::date, created_at::date), 'YYYY-MM-DD')",
   };
 }
 
@@ -37,9 +36,7 @@ async function listClinicalTimeline(familyId, patientId, { limit = 50, offset = 
     `SELECT 'procedure'::text, p.id, p.patient_id, p.case_id, p.status, p.verification_status, p.procedure_name, p.outcome, ${d.procedure}, (procedure_date IS NULL), p.created_at, p.updated_at, jsonb_build_object('source_type', p.source_type, 'source_document_id', p.source_document_id, 'encounter_id', p.encounter_id, 'provider_id', p.provider_id, 'facility_id', p.facility_id)
      FROM procedures p WHERE p.family_id=$1 AND p.patient_id=$2 AND p.deleted_at IS NULL ${case_id ? 'AND p.case_id=$3' : ''}` ,
     `SELECT 'immunisation'::text, im.id, im.patient_id, im.case_id, im.status, im.verification_status, im.vaccine_name, im.lot_number, ${d.immunisation}, (dose_date IS NULL), im.created_at, im.updated_at, jsonb_build_object('dose_number', im.dose_number, 'source_type', im.source_type, 'source_document_id', im.source_document_id, 'encounter_id', im.encounter_id)
-     FROM immunisations im WHERE im.family_id=$1 AND im.patient_id=$2 AND im.deleted_at IS NULL ${case_id ? 'AND im.case_id=$3' : ''}`,
-    `SELECT 'appointment'::text, a.id, a.patient_id, a.case_id, COALESCE(a.appointment_type,'appointment') AS subtype, a.status, a.title, COALESCE(a.reason,a.notes) AS summary, ${d.appointment}, (start_at IS NULL), a.created_at, a.updated_at, jsonb_build_object('start_at', a.start_at, 'end_at', a.end_at, 'timezone', a.timezone, 'provider_id', a.provider_id, 'facility_id', a.facility_id, 'reminders_opt_in', a.reminders_opt_in, 'cancellation_reason', a.cancellation_reason)
-     FROM appointments a WHERE a.family_id=$1 AND a.patient_id=$2 AND a.deleted_at IS NULL ${case_id ? 'AND a.case_id=$3' : ''}`
+     FROM immunisations im WHERE im.family_id=$1 AND im.patient_id=$2 AND im.deleted_at IS NULL ${case_id ? 'AND im.case_id=$3' : ''}`
   ];
 
   const union = parts.join('\nUNION ALL\n');
@@ -87,9 +84,6 @@ async function searchClinical(familyId, q, { limit = 20 } = {}) {
     ) UNION ALL (
       SELECT 'observation', o.id, o.patient_id, o.test_name, COALESCE(o.original_text_result, o.value_text, o.notes, ''), o.updated_at
       FROM observations o WHERE o.family_id=$1 AND o.deleted_at IS NULL AND (lower(o.test_name) LIKE $2 OR lower(COALESCE(o.original_text_result,'')) LIKE $2 OR lower(COALESCE(o.value_text,'')) LIKE $2 OR lower(COALESCE(o.notes,'')) LIKE $2)
-    ) UNION ALL (
-      SELECT 'appointment', a.id, a.patient_id, a.title, COALESCE(a.reason, a.notes, ''), a.updated_at
-      FROM appointments a WHERE a.family_id=$1 AND a.deleted_at IS NULL AND (lower(a.title) LIKE $2 OR lower(COALESCE(a.reason,'')) LIKE $2 OR lower(COALESCE(a.notes,'')) LIKE $2 OR lower(COALESCE(a.appointment_type,'')) LIKE $2)
     ) UNION ALL (
       SELECT 'insurance_claim', ic.id, ic.patient_id, COALESCE(ic.claim_number, ic.claim_type), COALESCE(ic.status, ic.notes, ''), ic.updated_at
       FROM insurance_claims ic WHERE ic.family_id=$1 AND ic.deleted_at IS NULL AND (lower(COALESCE(ic.claim_number,'')) LIKE $2 OR lower(COALESCE(ic.claim_type,'')) LIKE $2 OR lower(COALESCE(ic.status,'')) LIKE $2 OR lower(COALESCE(ic.notes,'')) LIKE $2)
