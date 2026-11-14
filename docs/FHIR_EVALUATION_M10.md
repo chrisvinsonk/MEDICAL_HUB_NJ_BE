@@ -24,7 +24,6 @@
 - DocumentReference content is not embedded; only source document ID references/URNs provided when known.
 - Unsupported/unmapped fields omitted rather than fabricated; extensions/profiles not fully validated against external FHIR profiles in this environment.
 - Import not implemented in this evaluation (export-focused mapping).
-- Method compatibility for lab trends/observations not explicitly tracked in source model; grouping in trends uses test name + unit only.
 - In-app allergies and patient access grants removed from scope (2026-11-14); AllergyIntolerance not exported. Access control to be handled externally.
 
 ## Validation

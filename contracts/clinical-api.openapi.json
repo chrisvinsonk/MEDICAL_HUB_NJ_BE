@@ -3,7 +3,7 @@
   "info": {
     "title": "Medical Hub Clinical API",
     "version": "0.7.0-m10-progress",
-    "description": "M2/M3/M4 baseline + M5-aligned progress + M6 timeline and search (in-repo progress contract). M10 (revised) adds medication schedules/adherence, lab trends, insurance/claims, and FHIR evaluation export (no full compliance claim). Appointments are out of scope and removed."
+    "description": "M2/M3/M4 baseline + M5-aligned progress + M6 timeline and search (in-repo progress contract). M10 (revised) adds medication schedules/adherence, insurance/claims, and FHIR evaluation export (no full compliance claim). Appointments are out of scope and removed."
   },
   "servers": [
     {
@@ -2622,67 +2622,6 @@
               "application/json": {
                 "schema": {
                   "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/lab-trends/patient/{patientId}": {
-      "get": {
-        "summary": "Get comparable lab trend series (no diagnostic interpretation)",
-        "parameters": [
-          {
-            "name": "patientId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "familyId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    }
-                  }
                 }
               }
             }

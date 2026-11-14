@@ -56,7 +56,6 @@ app.use('/v1/clinical-records', require('./routes/clinicalRecordRoutes'));
 
 app.use('/v1/medication-schedules', require('./routes/medicationScheduleRoutes'));
 app.use('/v1/insurance', require('./routes/insuranceRoutes'));
-app.use('/v1/lab-trends', require('./routes/labTrendsRoutes'));
 app.use('/v1/fhir', require('./routes/fhirRoutes'));
 app.use('/v1/patients', require('./routes/timelineRoutes'));
 app.use('/v1/search', require('./routes/searchRoutes'));
