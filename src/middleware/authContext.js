@@ -37,7 +37,8 @@ function authContext(options = {}) {
           mode: 'jwt',
         };
       } catch (err) {
-        if (!disabled) return res.status(401).json({ error: { code: 'unauthorized', message: 'Invalid or expired token' } });
+        // reject explicitly invalid presented tokens even in no-auth build mode
+        return res.status(401).json({ error: { code: 'unauthorized', message: 'Invalid or expired token' } });
       }
     }
 
