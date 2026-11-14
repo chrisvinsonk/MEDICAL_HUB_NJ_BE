@@ -1,0 +1,103 @@
+name: medical-hub
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: medical-hub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-medical_hub}
+      POSTGRES_USER: ${POSTGRES_USER:-medical_hub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medical_hub}
+    ports:
+      - "${MH_BIND_HOST:-127.0.0.1}:${MH_DB_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medical_hub} -d ${POSTGRES_DB:-medical_hub}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  clinical-api:
+    build:
+      context: ../..
+    container_name: medical-hub-clinical-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3333
+      HOST: 0.0.0.0
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-medical_hub}
+      DB_USER: ${POSTGRES_USER:-medical_hub}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-medical_hub}
+      AUTH_DISABLED: ${AUTH_DISABLED:-true}
+      JWT_SECRET: ${JWT_SECRET:-change_me_when_auth_enabled}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      DOCUMENT_SERVICE_URL: http://document-service:3334
+    ports:
+      - "${MH_BIND_HOST:-127.0.0.1}:${MH_API_PORT:-3333}:3333"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3333/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  document-service:
+    build:
+      context: ../../../MEDICAL_HUB_DOCUMENT_SERVICE
+    container_name: medical-hub-document-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3334
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-medical_hub}
+      DB_USER: ${POSTGRES_USER:-medical_hub}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-medical_hub}
+      STORAGE_ROOT: ${STORAGE_ROOT:-/data/storage}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-20971520}
+      AUTH_DISABLED: ${AUTH_DISABLED:-true}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      MALWARE_SCAN_MODE: ${MALWARE_SCAN_MODE:-}
+      CLINICAL_API_URL: ${CLINICAL_API_URL:-http://clinical-api:3333}
+    ports:
+      - "${MH_BIND_HOST:-127.0.0.1}:${MH_DOC_PORT:-3334}:3334"
+    volumes:
+      - document_storage:/data/storage
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3334/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: ../../../MEDICAL_HUB_RE_FE
+    container_name: medical-hub-web
+    restart: unless-stopped
+    depends_on:
+      clinical-api:
+        condition: service_healthy
+      document-service:
+        condition: service_healthy
+    ports:
+      - "${MH_BIND_HOST:-127.0.0.1}:${MH_WEB_PORT:-5173}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
+  document_storage:

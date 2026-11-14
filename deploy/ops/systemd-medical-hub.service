@@ -1,0 +1,16 @@
+[Unit]
+Description=Medical Hub Docker Compose Stack
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/ABS/PATH/TO/MEDICAL_HUB_DEPLOYMENT
+ExecStart=/usr/bin/docker compose -f compose/docker-compose.yml --env-file env/stack.env up -d
+ExecStop=/usr/bin/docker compose -f compose/docker-compose.yml --env-file env/stack.env down
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

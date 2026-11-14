@@ -1,0 +1,9 @@
+env/stack.env
+.env
+data/
+backups/
+restore-staging/
+*.log
+*.tmp
+.DS_Store
+security/local-evidence/
