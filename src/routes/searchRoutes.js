@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { authContext, requireFamilyScope } = require('../middleware/authContext');
 const { audit } = require('../middleware/audit');
-const { getPatientAccessGrant } = require('../middleware/authorization');
+const { getMembership } = require('../middleware/authorization');
 const timelineModel = require('../models/timelineModel');
 
 router.use(authContext({ required: false }));
@@ -9,15 +9,9 @@ router.use(authContext({ required: false }));
 async function filterByPatientAccess(req, rows) {
   const userId = req.auth?.userId || req.headers['x-user-id'];
   if (!userId) return rows;
-  const out = [];
-  for (const r of rows) {
-    if (r.entity_type === 'provider') { out.push(r); continue; }
-    const pid = r.patient_id || r.entity_id;
-    if (!pid) continue;
-    const grant = await getPatientAccessGrant(pid, userId);
-    if (grant) out.push(r);
-  }
-  return out;
+  const membership = await getMembership(req.familyId, userId);
+  if (!membership) return [];
+  return rows; // external auth will handle fine-grained access later
 }
 
 async function searchDocuments(familyId, q) {

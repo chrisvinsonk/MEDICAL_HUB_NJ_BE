@@ -1,8 +1,6 @@
 const router = require('express').Router();
-const db = require('../config/database');
 const familyModel = require('../models/familyModel');
-const accessGrantModel = require('../models/accessGrantModel');
-const { authContext, requireFamilyScope } = require('../middleware/authContext');
+const { authContext } = require('../middleware/authContext');
 const { audit } = require('../middleware/audit');
 const { getMembership } = require('../middleware/authorization');
 
@@ -84,33 +82,6 @@ router.patch('/:id/memberships/:membershipId', requireFamilyAdminIfUserContext, 
     const membership = await familyModel.updateMembershipRole(req.params.id, req.params.membershipId, { role: req.body?.role, status: req.body?.status, actorUserId });
     if (!membership) return res.status(404).json({ error: { code: 'not_found', message: 'Membership not found' } });
     res.json({ data: membership });
-  } catch (err) { next(err); }
-});
-
-// Patient access grants (FHR-024/FHR-027 support)
-router.get('/:id/patients/:patientId/access-grants', audit('patient.access_grants.list', 'patient_access_grant'), async (req, res, next) => {
-  try {
-    const rows = await accessGrantModel.listGrantsForPatient(req.params.id, req.params.patientId);
-    res.json({ data: rows, meta: { count: rows.length } });
-  } catch (err) { next(err); }
-});
-
-router.post('/:id/patients/:patientId/access-grants', requireFamilyAdminIfUserContext, audit('patient.access_grants.upsert', 'patient_access_grant'), async (req, res, next) => {
-  try {
-    const { user_id, access_level, can_view_documents, can_edit_clinical, can_manage_access, reason } = req.body || {};
-    if (!user_id) return res.status(400).json({ error: { code: 'validation_error', message: 'user_id is required' } });
-    const actorUserId = req.auth?.userId || req.headers['x-user-id'] || null;
-    const grant = await accessGrantModel.upsertGrant(req.params.id, req.params.patientId, { user_id, access_level, can_view_documents, can_edit_clinical, can_manage_access, reason, granted_by: actorUserId });
-    res.status(201).json({ data: grant });
-  } catch (err) { next(err); }
-});
-
-router.post('/:id/patients/:patientId/access-grants/:grantId/revoke', requireFamilyAdminIfUserContext, audit('patient.access_grants.revoke', 'patient_access_grant'), async (req, res, next) => {
-  try {
-    const actorUserId = req.auth?.userId || req.headers['x-user-id'] || null;
-    const grant = await accessGrantModel.revokeGrant(req.params.id, req.params.patientId, req.params.grantId, actorUserId);
-    if (!grant) return res.status(404).json({ error: { code: 'not_found', message: 'Grant not found or already revoked' } });
-    res.json({ data: grant });
   } catch (err) { next(err); }
 });
 

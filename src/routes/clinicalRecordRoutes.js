@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { authContext, requireFamilyScope } = require('../middleware/authContext');
 const { audit } = require('../middleware/audit');
-const { getMembership, getPatientAccessGrant } = require('../middleware/authorization');
+const { getMembership } = require('../middleware/authorization');
 const patientModel = require('../models/patientModel');
 const clinical = require('../models/clinicalRecordModel');
 
@@ -17,17 +17,15 @@ const KIND_MAP = {
   immunisations: 'immunisation',
 };
 
-async function ensurePatientAccess(req, patientId, mode = 'read') {
+async function ensurePatientAccess(req, patientId, _mode = 'read') {
   const userId = req.auth?.userId || req.headers['x-user-id'];
   if (!userId) return { ok: true, devBypass: true };
+  if (!patientId || !req.familyId) return { ok: false, status: 403, message: 'Patient access denied' };
   const membership = await getMembership(req.familyId, userId);
   if (!membership) return { ok: false, status: 403, message: 'Active family membership required' };
   const patient = await patientModel.getById(req.familyId, patientId);
   if (!patient) return { ok: false, status: 404, message: 'Patient not found' };
-  const grant = await getPatientAccessGrant(patientId, userId);
-  if (!grant || String(grant.family_id) !== String(req.familyId)) return { ok: false, status: 403, message: 'No explicit patient access grant' };
-  if (mode === 'write' && !(grant.access_level === 'write' || grant.access_level === 'manage' || grant.can_edit_clinical)) return { ok: false, status: 403, message: 'Write access denied' };
-  req.membership = membership; req.patientGrant = grant; return { ok: true, patient };
+  req.membership = membership; return { ok: true, patient };
 }
 
 function getKind(req, res) {

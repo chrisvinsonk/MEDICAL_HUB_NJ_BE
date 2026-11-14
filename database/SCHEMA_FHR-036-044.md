@@ -27,5 +27,6 @@ Migration: `database/migrations/20261114_005_m4_encounters_clinical_records.sql`
 - `clinical_record_history`: append-only history for create/update/verification/correction/entered-in-error actions with from/to status fields, correction reason, changed fields, and snapshots to preserve provenance (no silent overwrite/erasure of original record context).
 
 ## Notes
-- M2 background tables `patient_allergies` and `patient_conditions` remain for existing flows; M4 adds richer encounter/case-linked clinical record entities and APIs.
-- All records are family/patient-scoped with soft-delete and indexed for patient/case/encounter retrieval. API-level family scope and explicit patient access grants are enforced in routes.
+- **Scope update (2026-11-14):** M2 background tables `patient_allergies`/`patient_conditions` and explicit patient access grants were removed from scope (dropped by `20261114_011_remove_allergies_access_grants.sql`). Access is to be handled by external auth service later.
+- M4 adds richer encounter/case-linked clinical record entities and APIs.
+- All records are family/patient-scoped with soft-delete and indexed for patient/case/encounter retrieval. API-level family scope and membership/dev-bypass checks are enforced in routes.

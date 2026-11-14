@@ -1,23 +1,20 @@
 const router = require('express').Router();
 const { authContext, requireFamilyScope } = require('../middleware/authContext');
 const { audit } = require('../middleware/audit');
-const { getMembership, getPatientAccessGrant } = require('../middleware/authorization');
+const { getMembership } = require('../middleware/authorization');
 const caseModel = require('../models/caseModel');
 const patientModel = require('../models/patientModel');
 
 router.use(authContext({ required: false }));
 
-async function ensurePatientAccess(req, res, patientId, mode = 'read') {
+async function ensurePatientAccess(req, res, patientId, _mode = 'read') {
   const userId = req.auth?.userId || req.headers['x-user-id'];
   if (!userId) return { ok: true, devBypass: true }; // dev scaffold fallback
   const membership = await getMembership(req.familyId, userId);
   if (!membership) return { ok: false, status: 403, message: 'Active family membership required' };
   const patient = await patientModel.getById(req.familyId, patientId);
   if (!patient) return { ok: false, status: 404, message: 'Patient not found' };
-  const grant = await getPatientAccessGrant(patientId, userId);
-  if (!grant || String(grant.family_id) !== String(req.familyId)) return { ok: false, status: 403, message: 'No explicit patient access grant' };
-  if (mode === 'write' && !(grant.access_level === 'write' || grant.access_level === 'manage' || grant.can_edit_clinical)) return { ok: false, status: 403, message: 'Write access denied' };
-  req.membership = membership; req.patientGrant = grant; return { ok: true, patient };
+  req.membership = membership; return { ok: true, patient };
 }
 
 router.get('/', requireFamilyScope, audit('case.list', 'medical_case'), async (req, res, next) => {
@@ -28,15 +25,11 @@ router.get('/', requireFamilyScope, audit('case.list', 'medical_case'), async (r
       if (!access.ok) return res.status(access.status).json({ error: { code: access.status === 404 ? 'not_found' : 'forbidden', message: access.message } });
     }
     let rows = await caseModel.listCases(req.familyId, { patient_id: patientId, status: req.query.status || null, speciality_id: req.query.speciality_id || null });
-    // if no patient filter and user context present, filter to accessible patients only
+    // external auth will handle fine-grained access later; family membership scopes visibility
     const userId = req.auth?.userId || req.headers['x-user-id'];
     if (!patientId && userId) {
-      const filtered = [];
-      for (const c of rows) {
-        const grant = await getPatientAccessGrant(c.patient_id, userId);
-        if (grant) filtered.push(c);
-      }
-      rows = filtered;
+      const membership = await getMembership(req.familyId, userId);
+      if (!membership) return res.status(403).json({ error: { code: 'forbidden', message: 'Active family membership required' } });
     }
     res.json({ data: rows, meta: { count: rows.length } });
   } catch (e) { next(e); }

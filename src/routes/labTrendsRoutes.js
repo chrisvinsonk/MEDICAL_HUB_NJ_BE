@@ -2,7 +2,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { authContext, requireFamilyScope } = require('../middleware/authContext');
 const { audit } = require('../middleware/audit');
-const { getMembership, getPatientAccessGrant } = require('../middleware/authorization');
+const { getMembership } = require('../middleware/authorization');
 const patientModel = require('../models/patientModel');
 
 router.use(authContext({ required: false }));
@@ -13,8 +13,6 @@ async function ensurePatientAccess(req, patientId) {
   if (!membership) return { ok: false, status: 403, message: 'Active family membership required' };
   const patient = await patientModel.getById(req.familyId, patientId);
   if (!patient) return { ok: false, status: 404, message: 'Patient not found' };
-  const grant = await getPatientAccessGrant(patientId, userId);
-  if (!grant || String(grant.family_id) !== String(req.familyId)) return { ok: false, status: 403, message: 'No explicit patient access grant' };
   return { ok: true };
 }
 

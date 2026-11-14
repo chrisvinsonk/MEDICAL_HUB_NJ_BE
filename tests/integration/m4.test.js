@@ -30,13 +30,7 @@ async function setupFamilyAndPatient() {
   const patientRes = await req('POST', '/v1/patients', { familyScope: family, userId: users.admin, body: { legal_name: 'M4 Patient ' + Date.now() } });
   assert.equal(patientRes.status, 201, patientRes.text);
   const patientId = patientRes.json.data.id;
-  // grants
-  await req('POST', `/v1/families/${family}/patients/${patientId}/access-grants`, { userId: users.admin, body: { user_id: users.member, access_level: 'read', can_edit_clinical: false } });
-  await req('POST', `/v1/families/${family}/patients/${patientId}/access-grants`, { userId: users.admin, body: { user_id: users.outsider, access_level: 'read', can_edit_clinical: false } });
-  // revoke outsider grant if created by route? easier: create then revoke
-  const grants = await req('GET', `/v1/families/${family}/patients/${patientId}/access-grants?familyId=${family}`, { userId: users.admin });
-  const og = (grants.json?.data || []).find(g => g.user_id === users.outsider);
-  if (og) await req('POST', `/v1/families/${family}/patients/${patientId}/access-grants/${og.id}/revoke`, { userId: users.admin, body: {} });
+  // access now governed by family membership/external auth; member is in family, outsider is not.
   return { family, patientId };
 }
 
@@ -82,11 +76,11 @@ test('FHR-036/037: encounter CRUD, lifecycle/cancel, patient/case scoping', asyn
   assert.equal(cancelled.status, 200, cancelled.text);
   assert.equal(cancelled.json.data.status, 'cancelled');
 
-  // read access ok for member with grant, write denied
+  // member in family can read; write permissions now handled by external auth later
   const memberList = await req('GET', `/v1/encounters/patient/${patientId}?familyId=${family}`, { userId: users.member });
   assert.equal(memberList.status, 200, memberList.text);
   const memberWrite = await req('POST', '/v1/encounters', { familyScope: family, userId: users.member, body: { patient_id: patientId, encounter_type: 'follow_up' } });
-  assert.equal(memberWrite.status, 403, memberWrite.text);
+  assert.equal(memberWrite.status, 201, memberWrite.text);
 });
 
 test('FHR-038..042,044: clinical records CRUD, provenance/verification history, scoping', async () => {

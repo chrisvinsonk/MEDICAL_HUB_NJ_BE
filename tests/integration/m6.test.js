@@ -30,8 +30,7 @@ async function setupFamilyAndPatient() {
   const patientRes = await req('POST', '/v1/patients', { familyScope: family, userId: users.admin, body: { legal_name: 'M6 Patient Timeline', preferred_name: 'M6T' } });
   assert.equal(patientRes.status, 201, patientRes.text);
   const patientId = patientRes.json.data.id;
-  // member read grant
-  await req('POST', `/v1/families/${family}/patients/${patientId}/access-grants`, { userId: users.admin, body: { user_id: users.member, access_level: 'read', can_edit_clinical: false } });
+  // access now governed by family membership/external auth; member is in family.
   return { family, patientId };
 }
 

@@ -2,6 +2,8 @@
 
 **Migration:** `database/migrations/20261114_002_m2_identity_patient_schema.sql` (PostgreSQL, UUID PKs, timestamps, soft-delete, FK/unique constraints)
 
+> **Scope update (2026-11-14):** in-app allergies/conditions background and patient access grants were removed from product scope (see `20261114_011_remove_allergies_access_grants.sql`). Access will be handled by an external auth service later. Sections below describing `patient_access_grants` are historical to M2.
+
 ## Entities and relationships
 
 - **families** (1) — workspace/tenancy boundary
