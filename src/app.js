@@ -1,9 +1,11 @@
 const express = require('express');
 const bodyParser = require('body-parser');
 const path = require('path');
+const swaggerUi = require('swagger-ui-express');
 require('dotenv').config();
 
 const app = express();
+const openApiSpec = require('../contracts/openapi.json');
 
 app.use(bodyParser.json({ limit: '10mb' }));
 app.use(bodyParser.urlencoded({ extended: true }));
@@ -32,8 +34,17 @@ app.get('/health', (req, res) => {
 });
 
 app.get('/openapi.json', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'contracts', 'openapi.json'));
+  res.json(openApiSpec);
 });
+
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec, {
+  explorer: true,
+  customSiteTitle: 'Medical Hub API Docs',
+  swaggerOptions: {
+    persistAuthorization: true,
+    displayRequestDuration: true,
+  },
+}));
 
 app.use('/v1/patients', require('./routes/patientRoutes'));
 app.use('/v1/families', require('./routes/familyRoutes'));
