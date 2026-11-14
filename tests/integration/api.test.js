@@ -113,8 +113,9 @@ test('invalid bearer token is rejected when secret configured', async () => {
   delete process.env.JWT_SECRET;
 });
 
-test('encounter endpoints are explicit scaffold 501', async () => {
+test('encounter endpoints are implemented (no longer scaffold 501)', async () => {
   const res = await req('GET', `/v1/encounters/patient/${randomUUID()}?familyId=${familyId}`);
-  assert.equal(res.status, 501);
-  assert.equal(res.json.error.code, 'not_implemented');
+  assert.notEqual(res.status, 501, res.text);
+  assert.equal(res.status, 200, res.text);
+  assert.ok(Array.isArray(res.json.data));
 });

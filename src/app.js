@@ -49,6 +49,10 @@ app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec, {
 app.use('/v1/patients', require('./routes/patientRoutes'));
 app.use('/v1/families', require('./routes/familyRoutes'));
 app.use('/v1/encounters', require('./routes/encounterRoutes'));
+app.use('/v1/taxonomy', require('./routes/taxonomyRoutes'));
+app.use('/v1/providers', require('./routes/providerRoutes'));
+app.use('/v1/cases', require('./routes/caseRoutes'));
+app.use('/v1/clinical-records', require('./routes/clinicalRecordRoutes'));
 
 app.use((req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Not found' } }));
 
