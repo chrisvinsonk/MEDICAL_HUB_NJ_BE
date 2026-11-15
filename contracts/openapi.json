@@ -513,45 +513,6 @@
         }
       }
     },
-    "/v1/taxonomy/tags": {
-      "get": {
-        "summary": "List taxonomy tags",
-        "responses": {
-          "200": {
-            "description": "Tags"
-          }
-        }
-      },
-      "post": {
-        "summary": "Create tag (admin)",
-        "responses": {
-          "201": {
-            "description": "Created"
-          }
-        }
-      }
-    },
-    "/v1/taxonomy/tags/{id}": {
-      "patch": {
-        "summary": "Update tag (admin)",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Updated"
-          }
-        }
-      }
-    },
     "/v1/providers/facilities": {
       "get": {
         "summary": "List facilities",

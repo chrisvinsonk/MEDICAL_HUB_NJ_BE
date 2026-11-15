@@ -1,0 +1,3 @@
+BEGIN;
+DROP TABLE IF EXISTS taxonomy_tags CASCADE;
+COMMIT;

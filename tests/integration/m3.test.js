@@ -66,11 +66,6 @@ test('FHR-028/029: taxonomy seed, CRUD, deactivation, and duplicate handling', a
   assert.ok(cats.json.data.length >= 1);
   const cat = await req('POST', '/v1/taxonomy/document-categories', { familyScope: family, userId: users.admin, body: { name: `M3 Custom Doc ${uniq}`, code: `m3_custom_${uniq}` } });
   assert.equal(cat.status, 201, cat.text);
-  const tag = await req('POST', '/v1/taxonomy/tags', { familyScope: family, userId: users.admin, body: { name: `urgent-${uniq}`, tag_type: 'priority' } });
-  assert.equal(tag.status, 201, tag.text);
-  const tagList = await req('GET', '/v1/taxonomy/tags');
-  assert.equal(tagList.status, 200);
-  assert.ok(tagList.json.data.some(t => t.name === `urgent-${uniq}`));
 });
 
 test('FHR-032/033/030/031: providers/facilities, case CRUD/status/links, scoping and filters', async () => {
