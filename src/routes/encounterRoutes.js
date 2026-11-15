@@ -33,6 +33,8 @@ router.post('/', requireFamilyScope, audit('encounter.create', 'encounter'), asy
     const patientId = body.patient_id || body.patientId;
     if (!patientId) return res.status(400).json({ error: { code: 'validation_error', message: 'patient_id is required' } });
     if (!body.encounter_type) return res.status(400).json({ error: { code: 'validation_error', message: 'encounter_type is required' } });
+    if (!body.facility_id) return res.status(400).json({ error: { code: 'validation_error', message: 'facility_id (hospital/facility) is required' } });
+    if (!body.provider_id) return res.status(400).json({ error: { code: 'validation_error', message: 'provider_id (doctor) is required' } });
     const access = await ensurePatientAccess(req, patientId, 'write');
     if (!access.ok) return res.status(access.status).json({ error: { code: access.status === 404 ? 'not_found' : 'forbidden', message: access.message } });
     const actorId = req.auth?.userId || req.headers['x-user-id'] || null;
