@@ -36,7 +36,8 @@ app.use((req, res, next) => {
   next();
 });
 
-if (typeof clerkMiddleware === 'function') {
+const hasClerkKeys = !!(process.env.CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY);
+if (typeof clerkMiddleware === 'function' && hasClerkKeys) {
   app.use(clerkMiddleware());
 }
 
