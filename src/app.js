@@ -4,6 +4,13 @@ const path = require('path');
 const swaggerUi = require('swagger-ui-express');
 require('dotenv').config();
 
+let clerkMiddleware = null;
+try {
+  ({ clerkMiddleware } = require('@clerk/express'));
+} catch (_) {
+  clerkMiddleware = null;
+}
+
 const app = express();
 const openApiSpec = require('../contracts/openapi.json');
 
@@ -28,6 +35,10 @@ app.use((req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 });
+
+if (typeof clerkMiddleware === 'function') {
+  app.use(clerkMiddleware());
+}
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString(), service: 'medical-hub-backend' });
