@@ -72,7 +72,7 @@ async function softDeleteFamily(id) {
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows } = await client.query(`UPDATE families SET deleted_at = NOW(), status = 'deleted', updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL RETURNING id, name, status, deleted_at`, [id]);
+    const { rows } = await client.query(`UPDATE families SET deleted_at = NOW(), status = 'inactive', updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL RETURNING id, name, status, deleted_at`, [id]);
     if (rows[0]) {
       await client.query(`UPDATE family_memberships SET deleted_at = NOW(), status = 'revoked', revoked_at = COALESCE(revoked_at, NOW()), updated_at = NOW() WHERE family_id = $1 AND deleted_at IS NULL`, [id]);
     }

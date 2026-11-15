@@ -22,7 +22,7 @@ router.delete('/facilities/:id', requireAdminMembership(), audit('provider.facil
     if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Facility not found' } });
     res.json({ data: row, message: 'Facility deleted' });
   } catch (e) {
-    if (e && e.code === '23503') return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete facility because it is in use (e.g. linked to encounters/doctors). Remove references or deactivate it instead.' } });
+    if (e && (e.code === '23503' || e.code === '23001')) return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete facility because it is in use. Remove references or deactivate it instead.' } });
     next(e);
   }
 });
@@ -55,7 +55,7 @@ router.delete('/:id', requireAdminMembership(), audit('provider.delete', 'provid
     if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Doctor/provider not found' } });
     res.json({ data: row, message: 'Doctor deleted' });
   } catch (e) {
-    if (e && e.code === '23503') return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete doctor because they are in use (e.g. linked to encounters/cases). Remove references or deactivate instead.' } });
+    if (e && (e.code === '23503' || e.code === '23001')) return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete doctor because they are in use (e.g. linked to encounters/cases). Remove references or deactivate instead.' } });
     next(e);
   }
 });

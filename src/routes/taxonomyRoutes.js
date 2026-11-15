@@ -42,7 +42,7 @@ router.delete('/specialities/:id', requireAdminMembership(), audit('taxonomy.spe
     if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Speciality not found' } });
     res.json({ data: row, message: 'Speciality deleted' });
   } catch (e) {
-    if (e && e.code === '23503') return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete speciality because it is in use. Remove references or deactivate it instead.' } });
+    if (e && (e.code === '23503' || e.code === '23001')) return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete speciality because it is in use. Remove references or deactivate it instead.' } });
     next(e);
   }
 });
@@ -63,7 +63,7 @@ router.delete('/document-categories/:id', requireAdminMembership(), audit('taxon
     if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Document category not found' } });
     res.json({ data: row, message: 'Document category deleted' });
   } catch (e) {
-    if (e && e.code === '23503') return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete category because it is in use. Deactivate it instead.' } });
+    if (e && (e.code === '23503' || e.code === '23001')) return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete category because it is in use. Deactivate it instead.' } });
     next(e);
   }
 });
