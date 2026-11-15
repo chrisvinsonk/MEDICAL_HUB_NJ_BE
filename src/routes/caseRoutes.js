@@ -4,6 +4,24 @@ const { audit } = require('../middleware/audit');
 const { getMembership } = require('../middleware/authorization');
 const caseModel = require('../models/caseModel');
 const patientModel = require('../models/patientModel');
+const encounterModel = require('../models/encounterModel');
+
+async function fetchDocumentsByTarget(familyId, targetType, targetIds = []) {
+  const ids = (targetIds || []).filter(Boolean);
+  if (!ids.length) return [];
+  const base = process.env.DOCUMENT_SERVICE_URL || process.env.DOCUMENT_SERVICE_BASE_URL;
+  if (!base) return [];
+  try {
+    const qs = new URLSearchParams({ familyId, target_type: targetType, target_ids: ids.join(',') });
+    const url = `${String(base).replace(/\/$/, '')}/v1/documents?${qs.toString()}`;
+    const headers = { 'x-family-id': String(familyId) };
+    if (process.env.DOCUMENT_SERVICE_TOKEN) headers['authorization'] = `Bearer ${process.env.DOCUMENT_SERVICE_TOKEN}`;
+    const resp = await fetch(url, { headers });
+    if (!resp.ok) return [];
+    const json = await resp.json();
+    return Array.isArray(json?.data) ? json.data : [];
+  } catch { return []; }
+}
 
 router.use(authContext({ required: false }));
 
@@ -141,6 +159,54 @@ router.delete('/:id/providers/:linkId', requireFamilyScope, audit('case.provider
     const actorId = req.auth?.userId || req.headers['x-user-id'] || null;
     const row = await caseModel.unlinkProvider(req.familyId, req.params.id, req.params.linkId, actorId);
     res.json({ data: row });
+  } catch (e) { next(e); }
+});
+
+router.get('/:id/timeline', requireFamilyScope, audit('case.timeline', 'medical_case'), async (req, res, next) => {
+  try {
+    const existing = await caseModel.getCase(req.familyId, req.params.id);
+    if (!existing) return res.status(404).json({ error: { code: 'not_found', message: 'Case not found' } });
+    const access = await ensurePatientAccess(req, res, existing.patient_id, 'read');
+    if (!access.ok) return res.status(access.status).json({ error: { code: access.status === 404 ? 'not_found' : 'forbidden', message: access.message } });
+    const encounters = await encounterModel.listByPatient(req.familyId, existing.patient_id, { case_id: existing.id });
+    const encounterIds = encounters.map(e => e.id);
+    const [encounterDocs, caseDocs] = await Promise.all([
+      fetchDocumentsByTarget(req.familyId, 'encounter', encounterIds),
+      fetchDocumentsByTarget(req.familyId, 'case', [existing.id]),
+    ]);
+    const byEncounter = new Map();
+    for (const d of encounterDocs) {
+      const tid = String(d.link_target_id || '');
+      if (!tid) continue;
+      if (!byEncounter.has(tid)) byEncounter.set(tid, []);
+      const arr = byEncounter.get(tid);
+      if (!arr.some(x => x.id === d.id)) arr.push(d);
+    }
+    const linkedDocIds = new Set(encounterDocs.map(d => d.id));
+    const caseOnlyDocs = caseDocs.filter(d => !linkedDocIds.has(d.id));
+    const items = encounters.map(e => ({
+      kind: 'encounter',
+      id: e.id,
+      event_date: e.encounter_date || (e.start_at ? String(e.start_at).slice(0, 10) : null),
+      sort_at: e.encounter_date || e.start_at || e.created_at || null,
+      encounter: e,
+      documents: (byEncounter.get(String(e.id)) || []).sort((a,b)=> String(a.document_date||a.created_at||'').localeCompare(String(b.document_date||b.created_at||'')) || String(a.title||'').localeCompare(String(b.title||''))),
+    }));
+    const unlinkedCaseItems = caseOnlyDocs.map(d => ({
+      kind: 'document',
+      id: d.id,
+      event_date: d.document_date || (d.created_at ? String(d.created_at).slice(0,10) : null),
+      sort_at: d.document_date || d.created_at || null,
+      encounter: null,
+      documents: [d],
+    }));
+    const data = [...items, ...unlinkedCaseItems].sort((a,b)=>{
+      const ad = a.event_date || '', bd = b.event_date || '';
+      if (!ad && bd) return 1; if (ad && !bd) return -1;
+      if (ad !== bd) return bd.localeCompare(ad);
+      return String(b.sort_at||'').localeCompare(String(a.sort_at||''));
+    });
+    res.json({ data, meta: { count: data.length, case_id: existing.id, patient_id: existing.patient_id, documents_total: encounterDocs.length + caseOnlyDocs.length } });
   } catch (e) { next(e); }
 });
 
