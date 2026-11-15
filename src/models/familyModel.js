@@ -68,4 +68,22 @@ async function updateMembershipRole(familyId, membershipId, { role, status, acto
   return rows[0] || null;
 }
 
-module.exports = { createFamily, listFamiliesForUser, getFamily, updateFamily, listMemberships, addOrInviteMembership, updateMembershipRole };
+async function softDeleteFamily(id) {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(`UPDATE families SET deleted_at = NOW(), status = 'deleted', updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL RETURNING id, name, status, deleted_at`, [id]);
+    if (rows[0]) {
+      await client.query(`UPDATE family_memberships SET deleted_at = NOW(), status = 'revoked', revoked_at = COALESCE(revoked_at, NOW()), updated_at = NOW() WHERE family_id = $1 AND deleted_at IS NULL`, [id]);
+    }
+    await client.query('COMMIT');
+    return rows[0] || null;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = { createFamily, listFamiliesForUser, getFamily, updateFamily, listMemberships, addOrInviteMembership, updateMembershipRole, softDeleteFamily };

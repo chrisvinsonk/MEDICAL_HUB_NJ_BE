@@ -76,7 +76,16 @@ async function updateDocumentCategory(id, payload, actorId = null) {
   return rows[0] || null;
 }
 
+async function deleteSpeciality(id) {
+  const { rows } = await db.query('DELETE FROM specialities WHERE id = $1 RETURNING *', [id]);
+  return rows[0] || null;
+}
+async function deleteDocumentCategory(id) {
+  const { rows } = await db.query('DELETE FROM document_categories WHERE id = $1 RETURNING *', [id]);
+  return rows[0] || null;
+}
+
 module.exports = {
-  listSpecialities, getSpeciality, createSpeciality, updateSpeciality, deactivateSpeciality,
-  listDocumentCategories, createDocumentCategory, updateDocumentCategory,
+  listSpecialities, getSpeciality, createSpeciality, updateSpeciality, deactivateSpeciality, deleteSpeciality,
+  listDocumentCategories, createDocumentCategory, updateDocumentCategory, deleteDocumentCategory,
 };

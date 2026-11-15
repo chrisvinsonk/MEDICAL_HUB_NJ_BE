@@ -16,6 +16,16 @@ router.post('/facilities', requireAdminMembership(), audit('provider.facilities.
 router.patch('/facilities/:id', requireAdminMembership(), audit('provider.facilities.update', 'facility'), async (req, res, next) => {
   try { const actorId = req.auth?.userId || req.headers['x-user-id'] || null; const row = await providerModel.updateFacility(req.params.id, req.body || {}, actorId); if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Facility not found' } }); res.json({ data: row }); } catch (e) { next(e); }
 });
+router.delete('/facilities/:id', requireAdminMembership(), audit('provider.facilities.delete', 'facility'), async (req, res, next) => {
+  try {
+    const row = await providerModel.deleteFacility(req.params.id);
+    if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Facility not found' } });
+    res.json({ data: row, message: 'Facility deleted' });
+  } catch (e) {
+    if (e && e.code === '23503') return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete facility because it is in use (e.g. linked to encounters/doctors). Remove references or deactivate it instead.' } });
+    next(e);
+  }
+});
 
 // Providers (FHR-032/033)
 router.get('/', audit('provider.list', 'provider'), async (req, res, next) => {
@@ -38,6 +48,16 @@ router.patch('/:id', requireAdminMembership(), audit('provider.update', 'provide
 });
 router.post('/:id/specialities', requireAdminMembership(), audit('provider.speciality.link', 'provider'), async (req, res, next) => {
   try { if (!req.body?.speciality_id) return res.status(400).json({ error: { code: 'validation_error', message: 'speciality_id is required' } }); const row = await providerModel.linkProviderSpeciality(req.params.id, req.body.speciality_id, !!req.body.is_primary); if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Provider not found' } }); res.json({ data: row }); } catch (e) { next(e); }
+});
+router.delete('/:id', requireAdminMembership(), audit('provider.delete', 'provider'), async (req, res, next) => {
+  try {
+    const row = await providerModel.deleteProvider(req.params.id);
+    if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Doctor/provider not found' } });
+    res.json({ data: row, message: 'Doctor deleted' });
+  } catch (e) {
+    if (e && e.code === '23503') return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete doctor because they are in use (e.g. linked to encounters/cases). Remove references or deactivate instead.' } });
+    next(e);
+  }
 });
 
 module.exports = router;

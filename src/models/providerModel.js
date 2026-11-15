@@ -73,4 +73,13 @@ async function linkProviderSpeciality(providerId, specialityId, isPrimary=false)
   return getProvider(providerId);
 }
 
-module.exports = { listFacilities, createFacility, updateFacility, listProviders, getProvider, createProvider, updateProvider, linkProviderSpeciality };
+async function deleteFacility(id) {
+  const { rows } = await db.query('DELETE FROM facilities WHERE id = $1 RETURNING *', [id]);
+  return rows[0] || null;
+}
+async function deleteProvider(id) {
+  const { rows } = await db.query('DELETE FROM providers WHERE id = $1 RETURNING *', [id]);
+  return rows[0] || null;
+}
+
+module.exports = { listFacilities, createFacility, updateFacility, deleteFacility, listProviders, getProvider, createProvider, updateProvider, deleteProvider, linkProviderSpeciality };

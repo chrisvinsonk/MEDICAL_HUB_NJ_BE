@@ -58,6 +58,14 @@ router.patch('/:id', requireFamilyAdminIfUserContext, audit('family.update', 'fa
   } catch (err) { next(err); }
 });
 
+router.delete('/:id', requireFamilyAdminIfUserContext, audit('family.delete', 'family'), async (req, res, next) => {
+  try {
+    const deleted = await familyModel.softDeleteFamily(req.params.id);
+    if (!deleted) return res.status(404).json({ error: { code: 'not_found', message: 'Family not found' } });
+    res.json({ data: deleted, message: 'Family deleted' });
+  } catch (err) { next(err); }
+});
+
 // Membership management (FHR-023)
 router.get('/:id/memberships', audit('family.memberships.list', 'family_membership'), async (req, res, next) => {
   try {

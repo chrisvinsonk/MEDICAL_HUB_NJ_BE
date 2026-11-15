@@ -36,6 +36,16 @@ router.patch('/specialities/:id', requireAdminMembership(), audit('taxonomy.spec
 router.post('/specialities/:id/deactivate', requireAdminMembership(), audit('taxonomy.specialities.deactivate', 'speciality'), async (req, res, next) => {
   try { const actorId = req.auth?.userId || req.headers['x-user-id'] || null; const row = await taxonomy.deactivateSpeciality(req.params.id, actorId); if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Speciality not found' } }); res.json({ data: row }); } catch (e) { next(e); }
 });
+router.delete('/specialities/:id', requireAdminMembership(), audit('taxonomy.specialities.delete', 'speciality'), async (req, res, next) => {
+  try {
+    const row = await taxonomy.deleteSpeciality(req.params.id);
+    if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Speciality not found' } });
+    res.json({ data: row, message: 'Speciality deleted' });
+  } catch (e) {
+    if (e && e.code === '23503') return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete speciality because it is in use. Remove references or deactivate it instead.' } });
+    next(e);
+  }
+});
 
 // Document categories (FHR-028)
 router.get('/document-categories', audit('taxonomy.document_categories.list', 'document_category'), async (req, res, next) => {
@@ -46,6 +56,16 @@ router.post('/document-categories', requireAdminMembership(), audit('taxonomy.do
 });
 router.patch('/document-categories/:id', requireAdminMembership(), audit('taxonomy.document_categories.update', 'document_category'), async (req, res, next) => {
   try { const actorId = req.auth?.userId || req.headers['x-user-id'] || null; const row = await taxonomy.updateDocumentCategory(req.params.id, req.body || {}, actorId); if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Document category not found' } }); res.json({ data: row }); } catch (e) { if (e.code === '23505') return res.status(409).json({ error: { code: 'conflict', message: 'Duplicate document category' } }); next(e); }
+});
+router.delete('/document-categories/:id', requireAdminMembership(), audit('taxonomy.document_categories.delete', 'document_category'), async (req, res, next) => {
+  try {
+    const row = await taxonomy.deleteDocumentCategory(req.params.id);
+    if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Document category not found' } });
+    res.json({ data: row, message: 'Document category deleted' });
+  } catch (e) {
+    if (e && e.code === '23503') return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete category because it is in use. Deactivate it instead.' } });
+    next(e);
+  }
 });
 
 module.exports = router;
