@@ -5,6 +5,7 @@ const { getMembership } = require('../middleware/authorization');
 const caseModel = require('../models/caseModel');
 const patientModel = require('../models/patientModel');
 const encounterModel = require('../models/encounterModel');
+const db = require('../config/database');
 
 async function fetchDocumentsByTarget(familyId, targetType, targetIds = []) {
   const ids = (targetIds || []).filter(Boolean);
@@ -162,6 +163,55 @@ router.delete('/:id/providers/:linkId', requireFamilyScope, audit('case.provider
   } catch (e) { next(e); }
 });
 
+async function listCaseClinicalRecords(familyId, patientId, caseId) {
+  const q = `
+    SELECT 'diagnosis'::text AS record_kind, id, case_id, encounter_id, display_text AS title, notes, clinical_status AS status, verification_status, onset_date AS event_date, recorded_at, created_at, source_document_id
+      FROM clinical_diagnoses WHERE family_id=$1 AND patient_id=$2 AND case_id=$3 AND deleted_at IS NULL
+    UNION ALL
+    SELECT 'medication_order', id, case_id, encounter_id, medication_name, COALESCE(raw_instruction_text, notes), status, verification_status, start_date, recorded_at, created_at, source_document_id
+      FROM medication_orders WHERE family_id=$1 AND patient_id=$2 AND case_id=$3 AND deleted_at IS NULL
+    UNION ALL
+    SELECT 'medication_statement', id, case_id, encounter_id, medication_name, COALESCE(dose_text, notes), status, verification_status, period_start, recorded_at, created_at, source_document_id
+      FROM medication_statements WHERE family_id=$1 AND patient_id=$2 AND case_id=$3 AND deleted_at IS NULL
+    UNION ALL
+    SELECT 'investigation', id, case_id, encounter_id, test_name, COALESCE(original_text_result, notes), status, verification_status, COALESCE(observed_date, performed_date, ordered_date), recorded_at, created_at, source_document_id
+      FROM investigations WHERE family_id=$1 AND patient_id=$2 AND case_id=$3 AND deleted_at IS NULL
+    UNION ALL
+    SELECT 'observation', id, case_id, encounter_id, test_name, COALESCE(original_text_result, value_text, value_numeric::text, notes), COALESCE(abnormal_flag,'recorded'), verification_status, observed_date, recorded_at, created_at, source_document_id
+      FROM observations WHERE family_id=$1 AND patient_id=$2 AND case_id=$3 AND deleted_at IS NULL
+    UNION ALL
+    SELECT 'procedure', id, case_id, encounter_id, procedure_name, COALESCE(outcome, notes), status, verification_status, procedure_date, recorded_at, created_at, source_document_id
+      FROM procedures WHERE family_id=$1 AND patient_id=$2 AND case_id=$3 AND deleted_at IS NULL
+    UNION ALL
+    SELECT 'immunisation', id, case_id, encounter_id, vaccine_name, COALESCE(lot_number, notes), status, verification_status, dose_date, recorded_at, created_at, source_document_id
+      FROM immunisations WHERE family_id=$1 AND patient_id=$2 AND case_id=$3 AND deleted_at IS NULL`;
+  const { rows } = await db.query(q, [familyId, patientId, caseId]);
+  return rows || [];
+}
+
+function recordSummary(rec) {
+  const bits = [];
+  if (rec.status) bits.push(String(rec.status).replace(/_/g,' '));
+  if (rec.verification_status) bits.push(String(rec.verification_status).replace(/_/g,' '));
+  if (rec.notes) bits.push(String(rec.notes));
+  return bits.filter(Boolean).join(' · ') || null;
+}
+
+function toDate10(v) {
+  if (!v) return null;
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  const s = String(v);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  return null;
+}
+function toSortStr(v) {
+  if (!v) return '';
+  if (v instanceof Date) return v.toISOString();
+  return String(v);
+}
+
 router.get('/:id/timeline', requireFamilyScope, audit('case.timeline', 'medical_case'), async (req, res, next) => {
   try {
     const existing = await caseModel.getCase(req.familyId, req.params.id);
@@ -170,44 +220,81 @@ router.get('/:id/timeline', requireFamilyScope, audit('case.timeline', 'medical_
     if (!access.ok) return res.status(access.status).json({ error: { code: access.status === 404 ? 'not_found' : 'forbidden', message: access.message } });
     const encounters = await encounterModel.listByPatient(req.familyId, existing.patient_id, { case_id: existing.id });
     const encounterIds = encounters.map(e => e.id);
-    const [encounterDocs, caseDocs] = await Promise.all([
+    const [encounterDocs, caseDocs, clinicalRecords] = await Promise.all([
       fetchDocumentsByTarget(req.familyId, 'encounter', encounterIds),
       fetchDocumentsByTarget(req.familyId, 'case', [existing.id]),
+      listCaseClinicalRecords(req.familyId, existing.patient_id, existing.id).catch(() => []),
     ]);
     const byEncounter = new Map();
-    for (const d of encounterDocs) {
+    for (const d of (encounterDocs || [])) {
       const tid = String(d.link_target_id || '');
       if (!tid) continue;
       if (!byEncounter.has(tid)) byEncounter.set(tid, []);
       const arr = byEncounter.get(tid);
       if (!arr.some(x => x.id === d.id)) arr.push(d);
     }
-    const linkedDocIds = new Set(encounterDocs.map(d => d.id));
-    const caseOnlyDocs = caseDocs.filter(d => !linkedDocIds.has(d.id));
-    const items = encounters.map(e => ({
-      kind: 'encounter',
-      id: e.id,
-      event_date: e.encounter_date || (e.start_at ? String(e.start_at).slice(0, 10) : null),
-      sort_at: e.encounter_date || e.start_at || e.created_at || null,
-      encounter: e,
-      documents: (byEncounter.get(String(e.id)) || []).sort((a,b)=> String(a.document_date||a.created_at||'').localeCompare(String(b.document_date||b.created_at||'')) || String(a.title||'').localeCompare(String(b.title||''))),
-    }));
-    const unlinkedCaseItems = caseOnlyDocs.map(d => ({
-      kind: 'document',
-      id: d.id,
-      event_date: d.document_date || (d.created_at ? String(d.created_at).slice(0,10) : null),
-      sort_at: d.document_date || d.created_at || null,
-      encounter: null,
-      documents: [d],
-    }));
-    const data = [...items, ...unlinkedCaseItems].sort((a,b)=>{
-      const ad = a.event_date || '', bd = b.event_date || '';
-      if (!ad && bd) return 1; if (ad && !bd) return -1;
-      if (ad !== bd) return bd.localeCompare(ad);
-      return String(b.sort_at||'').localeCompare(String(a.sort_at||''));
+    const linkedDocIds = new Set((encounterDocs || []).map(d => d.id));
+    const caseOnlyDocs = (caseDocs || []).filter(d => !linkedDocIds.has(d.id));
+
+    const items = (encounters || []).map(e => {
+      const ed = toDate10(e.encounter_date) || toDate10(e.start_at);
+      const docs = (byEncounter.get(String(e.id)) || []).slice().sort((a,b)=> toSortStr(a.document_date||a.created_at).localeCompare(toSortStr(b.document_date||b.created_at)) || String(a.title||'').localeCompare(String(b.title||'')));
+      return {
+        kind: 'encounter',
+        id: e.id,
+        event_date: ed,
+        sort_at: toSortStr(e.encounter_date || e.start_at || e.created_at),
+        encounter: e,
+        documents: docs,
+      };
     });
-    res.json({ data, meta: { count: data.length, case_id: existing.id, patient_id: existing.patient_id, documents_total: encounterDocs.length + caseOnlyDocs.length } });
-  } catch (e) { next(e); }
+
+    // Clinical/diagnostic records are part of the case timeline as diagnostic encounters (cohesive, notes/remarks)
+    for (const r of (clinicalRecords || [])) {
+      const d = toDate10(r.event_date) || toDate10(r.recorded_at) || toDate10(r.created_at);
+      const encDocs = r.encounter_id ? (byEncounter.get(String(r.encounter_id)) || []) : [];
+      items.push({
+        kind: 'diagnostic_encounter',
+        id: `clinical:${r.record_kind}:${r.id}`,
+        event_date: d,
+        sort_at: toSortStr(r.event_date || r.recorded_at || r.created_at),
+        encounter: {
+          id: r.id,
+          encounter_type: 'diagnostic',
+          status: r.status || r.verification_status || 'recorded',
+          encounter_date: d,
+          reason: r.title || 'Diagnostic record',
+          notes: recordSummary(r),
+          case_id: r.case_id,
+          metadata: { record_kind: r.record_kind, source: 'clinical_record' },
+        },
+        documents: r.encounter_id ? encDocs : [],
+        clinical_record: { kind: r.record_kind, id: r.id, encounter_id: r.encounter_id || null },
+      });
+    }
+
+    const unlinkedCaseItems = caseOnlyDocs.map(d => {
+      const dd = toDate10(d.document_date) || toDate10(d.created_at);
+      return {
+        kind: 'document',
+        id: d.id,
+        event_date: dd,
+        sort_at: toSortStr(d.document_date || d.created_at),
+        encounter: null,
+        documents: [d],
+      };
+    });
+
+    const safeStr = (v) => (v == null ? '' : String(v));
+    const data = [...items, ...unlinkedCaseItems].sort((a,b)=>{
+      const ad = safeStr(toDate10(a.event_date));
+      const bd2 = safeStr(toDate10(b.event_date));
+      if (!ad && bd2) return 1; if (ad && !bd2) return -1;
+      if (ad !== bd2) return safeStr(bd2).localeCompare(safeStr(ad));
+      return safeStr(toSortStr(b.sort_at)).localeCompare(safeStr(toSortStr(a.sort_at)));
+    });
+    res.json({ data, meta: { count: data.length, case_id: existing.id, patient_id: existing.patient_id, documents_total: (encounterDocs || []).length + caseOnlyDocs.length, clinical_records_included: (clinicalRecords || []).length } });
+  } catch (e) { console.error('case.timeline error', e && e.stack || e); next(e); }
 });
 
 module.exports = router;

@@ -59,16 +59,18 @@ router.get('/:patientId/timeline', requireFamilyScope, audit('patient.timeline',
     if (case_id) docEvents = docEvents.filter(d => String(d.case_id || '') === String(case_id));
 
     // merge and stable sort (clinical pagination kept authoritative for its set; docs merged in response window)
+    const toD = (v) => { if(!v) return ''; if(v instanceof Date) return v.toISOString().slice(0,10); const s=String(v); return s.length>=10?s.slice(0,10):s; };
+    const toS = (v) => { if(!v) return ''; if(v instanceof Date) return v.toISOString(); return String(v); };
     const merged = [...clinical.data, ...docEvents].sort((a,b) => {
       const am = a.date_missing ? 1 : 0, bm = b.date_missing ? 1 : 0;
       if (am !== bm) return am - bm;
-      const ad = a.event_date ? String(a.event_date) : '';
-      const bd = b.event_date ? String(b.event_date) : '';
-      if (ad !== bd) return bd.localeCompare(ad);
-      const ac = a.created_at ? String(a.created_at) : '';
-      const bc = b.created_at ? String(b.created_at) : '';
+      const ad = toD(a.event_date);
+      const bd = toD(b.event_date);
+      if (ad !== bd) return toS(bd).localeCompare(toS(ad));
+      const ac = toS(a.created_at);
+      const bc = toS(b.created_at);
       if (ac !== bc) return bc.localeCompare(ac);
-      return String(b.source_id || '').localeCompare(String(a.source_id || ''));
+      return toS(b.source_id).localeCompare(toS(a.source_id));
     });
 
     res.json({ data: merged, meta: { ...clinical.meta, documents_merged: docEvents.length, sort: 'event_date_desc_missing_last', note: 'Clinical events paginated from Clinical API; document events merged when document service reachable.' } });
