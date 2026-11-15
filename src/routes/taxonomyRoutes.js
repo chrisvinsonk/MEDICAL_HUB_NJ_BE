@@ -47,25 +47,18 @@ router.delete('/specialities/:id', requireAdminMembership(), audit('taxonomy.spe
   }
 });
 
-// Document categories (FHR-028)
+// Document categories (canonical fixed set)
 router.get('/document-categories', audit('taxonomy.document_categories.list', 'document_category'), async (req, res, next) => {
   try { const rows = await taxonomy.listDocumentCategories({ active: req.query.active }); res.json({ data: rows, meta: { count: rows.length } }); } catch (e) { next(e); }
 });
-router.post('/document-categories', requireAdminMembership(), audit('taxonomy.document_categories.create', 'document_category'), async (req, res, next) => {
-  try { const name = (req.body?.name || '').trim(); if (!name) return res.status(400).json({ error: { code: 'validation_error', message: 'name is required' } }); const actorId = req.auth?.userId || req.headers['x-user-id'] || null; const row = await taxonomy.createDocumentCategory(req.body, actorId); res.status(201).json({ data: row }); } catch (e) { if (e.code === '23505') return res.status(409).json({ error: { code: 'conflict', message: 'Duplicate document category' } }); next(e); }
+router.post('/document-categories', requireAdminMembership(), audit('taxonomy.document_categories.create', 'document_category'), async (_req, res) => {
+  res.status(400).json({ error: { code: 'validation_error', message: 'Document categories are fixed and cannot be added.' } });
 });
-router.patch('/document-categories/:id', requireAdminMembership(), audit('taxonomy.document_categories.update', 'document_category'), async (req, res, next) => {
-  try { const actorId = req.auth?.userId || req.headers['x-user-id'] || null; const row = await taxonomy.updateDocumentCategory(req.params.id, req.body || {}, actorId); if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Document category not found' } }); res.json({ data: row }); } catch (e) { if (e.code === '23505') return res.status(409).json({ error: { code: 'conflict', message: 'Duplicate document category' } }); next(e); }
+router.patch('/document-categories/:id', requireAdminMembership(), audit('taxonomy.document_categories.update', 'document_category'), async (_req, res) => {
+  res.status(400).json({ error: { code: 'validation_error', message: 'Document categories are fixed and cannot be modified.' } });
 });
-router.delete('/document-categories/:id', requireAdminMembership(), audit('taxonomy.document_categories.delete', 'document_category'), async (req, res, next) => {
-  try {
-    const row = await taxonomy.deleteDocumentCategory(req.params.id);
-    if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Document category not found' } });
-    res.json({ data: row, message: 'Document category deleted' });
-  } catch (e) {
-    if (e && (e.code === '23503' || e.code === '23001')) return res.status(409).json({ error: { code: 'conflict', message: 'Cannot delete category because it is in use. Deactivate it instead.' } });
-    next(e);
-  }
+router.delete('/document-categories/:id', requireAdminMembership(), audit('taxonomy.document_categories.delete', 'document_category'), async (_req, res) => {
+  res.status(400).json({ error: { code: 'validation_error', message: 'Document categories are fixed and cannot be deleted.' } });
 });
 
 module.exports = router;
