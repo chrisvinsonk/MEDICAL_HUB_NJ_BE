@@ -1,27 +1,16 @@
 const router = require('express').Router();
 const { authContext, requireFamilyScope } = require('../middleware/authContext');
 const { audit } = require('../middleware/audit');
-const { getMembership } = require('../middleware/authorization');
-const encounterModel = require('../models/encounterModel');
+const { requirePatientAccess } = require('../middleware/rbac');
 const patientModel = require('../models/patientModel');
+const encounterModel = require('../models/encounterModel');
 
 router.use(authContext({ required: false }));
 
-async function ensurePatientAccess(req, patientId, _mode = 'read') {
-  const userId = req.auth?.userId || req.headers['x-user-id'];
-  if (!userId) return { ok: true, devBypass: true };
-  if (!patientId) return { ok: false, status: 400, message: 'patient_id is required' };
-  const membership = await getMembership(req.familyId, userId);
-  if (!membership) return { ok: false, status: 403, message: 'Active family membership required' };
-  const patient = await patientModel.getById(req.familyId, patientId);
-  if (!patient) return { ok: false, status: 404, message: 'Patient not found' };
-  req.membership = membership; return { ok: true, patient };
-}
-
 router.get('/patient/:patientId', requireFamilyScope, audit('encounter.list', 'encounter'), async (req, res, next) => {
   try {
-    const access = await ensurePatientAccess(req, req.params.patientId, 'read');
-    if (!access.ok) return res.status(access.status).json({ error: { code: access.status === 404 ? 'not_found' : 'forbidden', message: access.message } });
+    const access = await requirePatientAccess(req, req.params.patientId, 'clinical:read');
+    if (!access.ok) return res.status(access.status).json({ error: { code: access.code, message: access.message } });
     const rows = await encounterModel.listByPatient(req.familyId, req.params.patientId, { case_id: req.query.case_id || null });
     res.json({ data: rows, meta: { count: rows.length } });
   } catch (e) { next(e); }
@@ -32,13 +21,15 @@ router.post('/', requireFamilyScope, audit('encounter.create', 'encounter'), asy
     const body = req.body || {};
     const patientId = body.patient_id || body.patientId;
     if (!patientId) return res.status(400).json({ error: { code: 'validation_error', message: 'patient_id is required' } });
-    if (!body.encounter_type) return res.status(400).json({ error: { code: 'validation_error', message: 'encounter_type is required' } });
     if (!body.facility_id) return res.status(400).json({ error: { code: 'validation_error', message: 'facility_id (hospital/facility) is required' } });
     if (!body.provider_id) return res.status(400).json({ error: { code: 'validation_error', message: 'provider_id (doctor) is required' } });
-    const access = await ensurePatientAccess(req, patientId, 'write');
-    if (!access.ok) return res.status(access.status).json({ error: { code: access.status === 404 ? 'not_found' : 'forbidden', message: access.message } });
+    if (!body.encounter_date && !body.start_at) return res.status(400).json({ error: { code: 'validation_error', message: 'encounter_date or start_at is required' } });
+    if (body.end_at && body.start_at && new Date(body.end_at) < new Date(body.start_at)) return res.status(400).json({ error: { code: 'validation_error', message: 'end_at cannot be before start_at' } });
+    if (body.end_date && body.encounter_date && body.end_date < body.encounter_date) return res.status(400).json({ error: { code: 'validation_error', message: 'end_date cannot be before encounter_date' } });
+    const access = await requirePatientAccess(req, patientId, 'clinical:write');
+    if (!access.ok) return res.status(access.status).json({ error: { code: access.code, message: access.message } });
     const actorId = req.auth?.userId || req.headers['x-user-id'] || null;
-    const row = await encounterModel.create(req.familyId, { ...body, patient_id: patientId }, actorId);
+    const row = await encounterModel.create(req.familyId, patientId, { ...body, patient_id: undefined, patientId: undefined }, actorId);
     res.status(201).json({ data: row });
   } catch (e) { next(e); }
 });
@@ -47,8 +38,8 @@ router.get('/:id', requireFamilyScope, audit('encounter.read', 'encounter'), asy
   try {
     const row = await encounterModel.getById(req.familyId, req.params.id);
     if (!row) return res.status(404).json({ error: { code: 'not_found', message: 'Encounter not found' } });
-    const access = await ensurePatientAccess(req, row.patient_id, 'read');
-    if (!access.ok) return res.status(access.status).json({ error: { code: access.status === 404 ? 'not_found' : 'forbidden', message: access.message } });
+    const access = await requirePatientAccess(req, row.patient_id, 'clinical:read');
+    if (!access.ok) return res.status(access.status).json({ error: { code: access.code, message: access.message } });
     res.json({ data: row });
   } catch (e) { next(e); }
 });
@@ -57,10 +48,13 @@ router.patch('/:id', requireFamilyScope, audit('encounter.update', 'encounter'),
   try {
     const existing = await encounterModel.getById(req.familyId, req.params.id);
     if (!existing) return res.status(404).json({ error: { code: 'not_found', message: 'Encounter not found' } });
-    const access = await ensurePatientAccess(req, existing.patient_id, 'write');
-    if (!access.ok) return res.status(access.status).json({ error: { code: access.status === 404 ? 'not_found' : 'forbidden', message: access.message } });
+    const access = await requirePatientAccess(req, existing.patient_id, 'clinical:write');
+    if (!access.ok) return res.status(access.status).json({ error: { code: access.code, message: access.message } });
+    const body = req.body || {};
+    if (body.end_at && body.start_at && new Date(body.end_at) < new Date(body.start_at)) return res.status(400).json({ error: { code: 'validation_error', message: 'end_at cannot be before start_at' } });
+    if (body.end_date && body.encounter_date && body.end_date < body.encounter_date) return res.status(400).json({ error: { code: 'validation_error', message: 'end_date cannot be before encounter_date' } });
     const actorId = req.auth?.userId || req.headers['x-user-id'] || null;
-    const row = await encounterModel.update(req.familyId, req.params.id, req.body || {}, actorId);
+    const row = await encounterModel.update(req.familyId, req.params.id, body, actorId);
     res.json({ data: row });
   } catch (e) { next(e); }
 });
@@ -69,10 +63,10 @@ router.post('/:id/cancel', requireFamilyScope, audit('encounter.cancel', 'encoun
   try {
     const existing = await encounterModel.getById(req.familyId, req.params.id);
     if (!existing) return res.status(404).json({ error: { code: 'not_found', message: 'Encounter not found' } });
-    const access = await ensurePatientAccess(req, existing.patient_id, 'write');
-    if (!access.ok) return res.status(access.status).json({ error: { code: access.status === 404 ? 'not_found' : 'forbidden', message: access.message } });
+    const access = await requirePatientAccess(req, existing.patient_id, 'clinical:write');
+    if (!access.ok) return res.status(access.status).json({ error: { code: access.code, message: access.message } });
     const actorId = req.auth?.userId || req.headers['x-user-id'] || null;
-    const row = await encounterModel.cancel(req.familyId, req.params.id, actorId);
+    const row = await encounterModel.cancel(req.familyId, req.params.id, actorId, req.body?.reason || null);
     res.json({ data: row });
   } catch (e) { next(e); }
 });

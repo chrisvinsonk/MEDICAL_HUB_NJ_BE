@@ -2,19 +2,10 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { authContext, requireFamilyScope } = require('../middleware/authContext');
 const { audit } = require('../middleware/audit');
-const { getMembership } = require('../middleware/authorization');
+const { requirePatientAccess, resolveFamilyAccess, enforcementActive, can } = require('../middleware/rbac');
 const patientModel = require('../models/patientModel');
 
 router.use(authContext({ required: false }));
-async function ensurePatientAccess(req, patientId) {
-  const userId = req.auth?.userId || req.headers['x-user-id'];
-  if (!userId) return { ok: true };
-  const membership = await getMembership(req.familyId, userId);
-  if (!membership) return { ok: false, status: 403, message: 'Active family membership required' };
-  const patient = await patientModel.getById(req.familyId, patientId);
-  if (!patient) return { ok: false, status: 404, message: 'Patient not found' };
-  return { ok: true, patient };
-}
 
 const MAPPING_LIMITATIONS = [
   'No claim of full FHIR compliance; export is a best-effort mapping of selected concepts for evaluation/interoperability exploration.',
@@ -29,8 +20,8 @@ const MAPPING_LIMITATIONS = [
 ];
 
 router.get('/export/patient/:patientId', requireFamilyScope, audit('fhir.export','fhir'), async (req,res,next)=>{ try {
-  const a=await ensurePatientAccess(req, req.params.patientId); if(!a.ok) return res.status(a.status).json({error:{code:a.status===404?'not_found':'forbidden',message:a.message}});
-  const patient = a.patient || await patientModel.getById(req.familyId, req.params.patientId);
+  const a=await requirePatientAccess(req, req.params.patientId, 'export:read'); if(!a.ok) return res.status(a.status).json({error:{code:a.code,message:a.message}});
+  const patient = await patientModel.getById(req.familyId, req.params.patientId);
   const pid = req.params.patientId;
   const q = (sql, params) => db.query(sql, params).then(r=>r.rows);
   const [conditions, meds, observations, encounters] = await Promise.all([
@@ -56,7 +47,6 @@ router.get('/export/patient/:patientId', requireFamilyScope, audit('fhir.export'
     onsetDateTime: c.onset_date || undefined, abatementDateTime: c.resolution_date || undefined,
     recordedDate: c.recorded_at || undefined, note: c.notes ? [{ text:c.notes }] : undefined,
   }});
-  // AllergyIntolerance removed from scope.
   for (const m of meds) entries.push({ fullUrl:`urn:uuid:${m.id}`, resource: {
     resourceType:'MedicationRequest', id:m.id, subject: ref('Patient', pid), status: m.status || 'unknown', intent:'order',
     medicationCodeableConcept:{ text: m.medication_name },
@@ -82,7 +72,6 @@ router.get('/export/patient/:patientId', requireFamilyScope, audit('fhir.export'
     note: e.notes ? [{ text:e.notes }] : undefined,
   }});
 
-  // DocumentReference best-effort from provided IDs in clinical/source refs (no document service query required)
   const docIds = new Set();
   for (const c of conditions) if (c.source_document_id) docIds.add(String(c.source_document_id));
   for (const o of observations) if (o.source_document_id) docIds.add(String(o.source_document_id));
@@ -93,7 +82,10 @@ router.get('/export/patient/:patientId', requireFamilyScope, audit('fhir.export'
   res.json({ bundle, meta: { mapped_resources:['Patient','Condition','MedicationRequest','Observation','Encounter','DocumentReference'], unsupported_fields_and_mapping_limitations: MAPPING_LIMITATIONS, compliance_claim: 'none - evaluation export only', counts:{ conditions:conditions.length, medication_requests:meds.length, observations:observations.length, encounters:encounters.length, document_references:docIds.size } } });
 } catch(e){next(e);} });
 
-router.get('/evaluation', requireFamilyScope, audit('fhir.evaluation','fhir'), async (_req,res)=>{
+router.get('/evaluation', requireFamilyScope, audit('fhir.evaluation','fhir'), async (req,res,next)=>{ try {
+  const access = await resolveFamilyAccess(req, req.familyId);
+  if (!access.ok) return res.status(access.status).json({ error: { code: access.code, message: access.message } });
+  if (enforcementActive(req) && !can(access.role, 'clinical:read')) return res.status(403).json({ error: { code: 'forbidden', message: 'Insufficient permissions' } });
   res.json({ data: {
     status: 'evaluated',
     mapped_concepts: ['Patient','Condition','MedicationRequest','Observation','Encounter','DocumentReference'],
@@ -103,6 +95,6 @@ router.get('/evaluation', requireFamilyScope, audit('fhir.evaluation','fhir'), a
     unsupported_fields_and_mapping_limitations: MAPPING_LIMITATIONS,
     compliance_claim: 'No claim of full FHIR compliance',
   }});
-});
+} catch(e){next(e);} });
 
 module.exports = router;

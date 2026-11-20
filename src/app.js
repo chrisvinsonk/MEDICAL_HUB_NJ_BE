@@ -73,6 +73,7 @@ app.use('/v1/insurance', require('./routes/insuranceRoutes'));
 app.use('/v1/fhir', require('./routes/fhirRoutes'));
 app.use('/v1/patients', require('./routes/timelineRoutes'));
 app.use('/v1/search', require('./routes/searchRoutes'));
+app.use('/v1/me', require('./routes/meRoutes'));
 
 app.use((req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Not found' } }));
 

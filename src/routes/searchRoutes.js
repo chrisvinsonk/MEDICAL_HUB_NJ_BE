@@ -1,18 +1,10 @@
 const router = require('express').Router();
 const { authContext, requireFamilyScope } = require('../middleware/authContext');
 const { audit } = require('../middleware/audit');
-const { getMembership } = require('../middleware/authorization');
+const { resolveFamilyAccess, enforcementActive, can } = require('../middleware/rbac');
 const timelineModel = require('../models/timelineModel');
 
 router.use(authContext({ required: false }));
-
-async function filterByPatientAccess(req, rows) {
-  const userId = req.auth?.userId || req.headers['x-user-id'];
-  if (!userId) return rows;
-  const membership = await getMembership(req.familyId, userId);
-  if (!membership) return [];
-  return rows; // external auth will handle fine-grained access later
-}
 
 async function searchDocuments(familyId, q) {
   const base = process.env.DOCUMENT_SERVICE_URL || process.env.DOCUMENT_SERVICE_BASE_URL;
@@ -33,15 +25,17 @@ async function searchDocuments(familyId, q) {
 
 router.get('/', requireFamilyScope, audit('search.query', 'search'), async (req, res, next) => {
   try {
+    const access = await resolveFamilyAccess(req, req.familyId);
+    if (!access.ok) return res.status(access.status).json({ error: { code: access.code, message: access.message } });
+    if (enforcementActive(req) && !can(access.role, 'clinical:read')) {
+      return res.status(403).json({ error: { code: 'forbidden', message: 'Insufficient permissions' } });
+    }
     const q = String(req.query.q || '').trim();
     if (q.length < 2) return res.json({ data: [], meta: { q, count: 0, note: 'Provide q (min 2 chars)' } });
     const limit = req.query.limit || 20;
     const clinical = await timelineModel.searchClinical(req.familyId, q, { limit });
-    const scoped = await filterByPatientAccess(req, clinical);
     const docs = await searchDocuments(req.familyId, q);
-    // filter docs by patient access when user-scoped
-    const docsScoped = await filterByPatientAccess(req, docs);
-    const data = [...scoped, ...docsScoped].slice(0, Math.min(parseInt(limit,10)||20, 100));
+    const data = [...clinical, ...docs].slice(0, Math.min(parseInt(limit,10)||20, 100));
     res.json({ data, meta: { q, count: data.length, sources: ['clinical-api','document-service-optional'] } });
   } catch (e) { next(e); }
 });

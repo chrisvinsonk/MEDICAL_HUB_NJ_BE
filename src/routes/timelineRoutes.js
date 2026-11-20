@@ -1,21 +1,10 @@
 const router = require('express').Router();
 const { authContext, requireFamilyScope } = require('../middleware/authContext');
 const { audit } = require('../middleware/audit');
-const { getMembership } = require('../middleware/authorization');
-const patientModel = require('../models/patientModel');
+const { requirePatientAccess } = require('../middleware/rbac');
 const timelineModel = require('../models/timelineModel');
 
 router.use(authContext({ required: false }));
-
-async function ensurePatientAccess(req, patientId, _mode = 'read') {
-  const userId = req.auth?.userId || req.headers['x-user-id'];
-  if (!userId) return { ok: true, devBypass: true };
-  const membership = await getMembership(req.familyId, userId);
-  if (!membership) return { ok: false, status: 403, message: 'Active family membership required' };
-  const patient = await patientModel.getById(req.familyId, patientId);
-  if (!patient) return { ok: false, status: 404, message: 'Patient not found' };
-  req.membership = membership; return { ok: true, patient };
-}
 
 async function fetchDocumentEvents(familyId, patientId) {
   const base = process.env.DOCUMENT_SERVICE_URL || process.env.DOCUMENT_SERVICE_BASE_URL;
@@ -48,17 +37,15 @@ async function fetchDocumentEvents(familyId, patientId) {
   } catch { return []; }
 }
 
-// GET /v1/patients/:patientId/timeline?familyId=...
 router.get('/:patientId/timeline', requireFamilyScope, audit('patient.timeline', 'timeline'), async (req, res, next) => {
   try {
-    const access = await ensurePatientAccess(req, req.params.patientId, 'read');
-    if (!access.ok) return res.status(access.status).json({ error: { code: access.status === 404 ? 'not_found' : 'forbidden', message: access.message } });
+    const access = await requirePatientAccess(req, req.params.patientId, 'clinical:read');
+    if (!access.ok) return res.status(access.status).json({ error: { code: access.code, message: access.message } });
     const { limit = 50, offset = 0, case_id } = req.query || {};
     const clinical = await timelineModel.listClinicalTimeline(req.familyId, req.params.patientId, { limit, offset, case_id: case_id || null });
     let docEvents = await fetchDocumentEvents(req.familyId, req.params.patientId);
     if (case_id) docEvents = docEvents.filter(d => String(d.case_id || '') === String(case_id));
 
-    // merge and stable sort (clinical pagination kept authoritative for its set; docs merged in response window)
     const toD = (v) => { if(!v) return ''; if(v instanceof Date) return v.toISOString().slice(0,10); const s=String(v); return s.length>=10?s.slice(0,10):s; };
     const toS = (v) => { if(!v) return ''; if(v instanceof Date) return v.toISOString(); return String(v); };
     const merged = [...clinical.data, ...docEvents].sort((a,b) => {
