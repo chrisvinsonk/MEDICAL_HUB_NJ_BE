@@ -3163,6 +3163,75 @@
           }
         }
       }
+    },
+    "/internal/v1/ai-approvals": {
+      "post": {
+        "summary": "Create a verified clinical record from a human-approved AI extraction proposal",
+        "description": "Internal service-token-only endpoint. The Clinical API is the authoritative writer; provenance and verification history are stored atomically.",
+        "operationId": "acceptAiProposal",
+        "tags": [
+          "internal-ai"
+        ],
+        "parameters": [
+          {
+            "name": "x-family-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": true,
+            "description": "Approver internal user id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-request-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "description": "AI proposal id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Verified clinical record created"
+          },
+          "200": {
+            "description": "Previously approved proposal; existing record returned"
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Missing or invalid service token"
+          },
+          "403": {
+            "description": "Patient access denied"
+          },
+          "503": {
+            "description": "Service token not configured"
+          }
+        }
+      }
     }
   },
   "components": {

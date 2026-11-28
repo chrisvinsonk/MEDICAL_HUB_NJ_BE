@@ -74,6 +74,9 @@ app.use('/v1/fhir', require('./routes/fhirRoutes'));
 app.use('/v1/patients', require('./routes/timelineRoutes'));
 app.use('/v1/search', require('./routes/searchRoutes'));
 app.use('/v1/me', require('./routes/meRoutes'));
+// Internal, service-token-only route for human-approved AI proposals. It is mounted
+// before the catch-all and is not part of the public browser API surface.
+app.use('/internal/v1/ai-approvals', require('./routes/aiApprovalRoutes'));
 
 app.use((req, res) => res.status(404).json({ error: { code: 'not_found', message: 'Not found' } }));
 

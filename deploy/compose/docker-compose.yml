@@ -2,7 +2,7 @@ name: medical-hub
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: pgvector/pgvector:pg18-trixie
     container_name: medical-hub-postgres
     restart: unless-stopped
     environment:
@@ -40,6 +40,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change_me_when_auth_enabled}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
       DOCUMENT_SERVICE_URL: http://document-service:3334
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-change_me}
     ports:
       - "${MH_BIND_HOST:-127.0.0.1}:${MH_API_PORT:-3333}:3333"
     healthcheck:
@@ -70,12 +71,56 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
       MALWARE_SCAN_MODE: ${MALWARE_SCAN_MODE:-}
       CLINICAL_API_URL: ${CLINICAL_API_URL:-http://clinical-api:3333}
+      AI_DOCUMENT_SERVICE_TOKEN: ${AI_DOCUMENT_SERVICE_TOKEN:-change_me}
     ports:
       - "${MH_BIND_HOST:-127.0.0.1}:${MH_DOC_PORT:-3334}:3334"
     volumes:
       - document_storage:/data/storage
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3334/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  ai-service:
+    build:
+      context: ../../../MEDICAL_HUB_AI_SERVICE
+    container_name: medical-hub-ai-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      document-service:
+        condition: service_healthy
+    environment:
+      SERVICE_VERSION: 0.9.0-m9-rag
+      PORT: 3355
+      DATABASE_URL: postgresql://${POSTGRES_USER:-medical_hub}:${POSTGRES_PASSWORD:-medical_hub}@postgres:5432/${POSTGRES_DB:-medical_hub}
+      DB_READY_REQUIRED: ${DB_READY_REQUIRED:-false}
+      LITEPARSE_MODEL_DIR: /models
+      OCR_BACKEND: ocria-nano
+      OCR_DPI: ${OCR_DPI:-250}
+      OCR_NUM_WORKERS: ${OCR_NUM_WORKERS:-2}
+      OCR_PARSE_TIMEOUT_SECONDS: ${OCR_PARSE_TIMEOUT_SECONDS:-60}
+      OCR_MAX_BYTES: ${OCR_MAX_BYTES:-26214400}
+      DOCUMENT_SERVICE_URL: http://document-service:3334
+      DOCUMENT_SERVICE_TOKEN: ${AI_DOCUMENT_SERVICE_TOKEN:-change_me}
+      CLINICAL_API_URL: http://clinical-api:3333
+      CLINICAL_API_TOKEN: ${AI_SERVICE_TOKEN:-change_me}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-384}
+      RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:-8}
+      RERANKER_ENABLED: ${RERANKER_ENABLED:-false}
+      OLLAMA_URL: ${OLLAMA_URL:-http://127.0.0.1:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b-instruct-q4_K_M}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-30}
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-4096}
+      AUTH_DISABLED: ${AUTH_DISABLED:-true}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+    ports:
+      - "${MH_BIND_HOST:-127.0.0.1}:${MH_AI_PORT:-3355}:3355"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3355/health', timeout=2)"]
       interval: 15s
       timeout: 5s
       retries: 10
